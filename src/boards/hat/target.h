@@ -10,6 +10,9 @@
 
 /* This is for the carhat (chart) board configured as a hat!  */
 
+/* System Definitions */
+#define LED_ACTIVE 5
+
 /* System clocks  */
 #define F_XTAL 12.00e6
 #define MCU_PLL_MUL 16
@@ -30,17 +33,19 @@
 #define USB_CURRENT_MA 500
 
 /* ADC  */
-#define BATTERY_ADC_CHANNEL ADC_CHANNEL_7
-#define JOYSTICK_X_ADC_CHANNEL ADC_CHANNEL_6
-#define JOYSTICK_Y_ADC_CHANNEL ADC_CHANNEL_5
+#define BATTERY_ADC_CHANNEL ADC_CHANNEL_5
+#define JOYSTICK_X_ADC_CHANNEL ADC_CHANNEL_2
+#define JOYSTICK_Y_ADC_CHANNEL ADC_CHANNEL_3
 
-/* IMU  */
-#define IMU_INT_PIO PA0_PIO
+/* Accelerometer  */
+//#define IMU_INT_PIO PA3_PIO
+#define ADXL345_ADDRESS 0x53
 
 /* LEDs  */
-#define LED_ERROR_PIO PA20_PIO
-#define LED_STATUS_PIO PA23_PIO
-
+#define LED_ERROR_PIO PA1_PIO
+#define LED_STATUS_PIO PA0_PIO
+#define LED_BLUE_PIO PA6_PIO
+//HAVE ASSIGNED UPTO HERE
 /* General  */
 #define APPENDAGE_PIO PA1_PIO
 #define SERVO_PWM_PIO PA2_PIO

@@ -19,7 +19,7 @@
 #endif
 
 #define PACER_RATE 20
-#define ACCEL_POLL_RATE 1
+#define ACCEL_POLL_RATE 20
 
 static twi_cfg_t adxl345_twi_cfg =
 {
@@ -44,6 +44,8 @@ main (void)
     pio_output_set (LED_ERROR_PIO, ! LED_ACTIVE);
     pio_config_set (LED_STATUS_PIO, PIO_OUTPUT_LOW);
     pio_output_set (LED_STATUS_PIO, ! LED_ACTIVE);
+    pio_config_set (LED_BLUE_PIO, PIO_OUTPUT_LOW);
+    pio_output_set (LED_BLUE_PIO, LED_ACTIVE);
 
     // Initialise the TWI (I2C) bus for the ADXL345
     adxl345_twi = twi_init (&adxl345_twi_cfg);
@@ -63,6 +65,8 @@ main (void)
     {
         /* Wait until next clock tick.  */
         pacer_wait ();
+
+        pio_output_toggle (LED_BLUE_PIO);
 
         ticks++;
         if (ticks < PACER_RATE / ACCEL_POLL_RATE)
