@@ -87,7 +87,14 @@ main (void)
             if (adxl345_accel_read (adxl345, accel))
             {
                 printf ("x: %5d  y: %5d  z: %5d\n", accel[0], accel[1], accel[2]);
-            }
+                
+                //our code
+                int16_t total = accel[0]*accel[0] + accel[1]*accel[1] + accel[2]*accel[2];
+                int16_t roll = accel[0]/total;
+                int16_t pitch = accel[0]/total;
+
+                printf ("roll: %5d  pitch: %5d", roll, pitch);
+                //our code ends
             else
             {
                 printf ("ERROR: failed to read acceleration\n");
