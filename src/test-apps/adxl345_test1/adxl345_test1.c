@@ -96,7 +96,7 @@ main (void)
                     gravity = accel[2];
                     first_loop = true;
                 }
-                //printf ("x: %5d  y: %5d  z: %5d\n", accel[0], accel[1], accel[2]);
+                printf ("\n\nx: %5d  y: %5d  z: %5d\n", accel[0], accel[1], accel[2]);
                 
                 //our code
                 int16_t total = accel[0]*accel[0] + accel[1]*accel[1] + accel[2]*accel[2];
@@ -109,14 +109,15 @@ main (void)
                 float thrust = 100*(pitch/(M_PI/2));
                 float tilt = roll/(M_PI/2); 
 
-                float R_Motor = thrust+100*exp(5*((-tilt)-1));
-                float L_Motor = thrust+100*exp(5*(tilt-1));
+                float R_Motor = 1.4*thrust+200*(-tilt)*(-tilt)*(-tilt);
+                float L_Motor = 1.4*thrust+200*(tilt)*(tilt)*(tilt);
 
-                if (R_Motor > 100){
+                if (R_Motor > 100){ //ADD A FLOOR TO THE MOTOR VALUES
                     R_Motor = 100;
                 } else if (R_Motor < -100){
                     R_Motor = -100;
-                } else if (L_Motor > 100){
+                }
+                if (L_Motor > 100){
                     L_Motor = 100;
                 } else if (L_Motor < -100){
                     L_Motor = -100;
@@ -143,7 +144,8 @@ main (void)
 
                 //, total: %5d, gravity %5d 
                 //printf ("roll: %5f  pitch: %5f\n", roll, pitch);
-                printf ("L_Motor: %5f  R_Motor: %5f   thrust: %5f    roll: %5f  pitch: %5f   tilt: %5f\n", L_Motor, R_Motor, thrust, roll, pitch, tilt);
+                //printf ("L_Motor: %5f  R_Motor: %5f   thrust: %5f    roll: %5f  pitch: %5f   tilt: %5f\n", L_Motor, R_Motor, thrust, roll, pitch, tilt);
+                printf ("\nL_Motor: %6.1f  R_Motor: %6.1f", L_Motor, R_Motor);
                 //our code ends
             }
             else

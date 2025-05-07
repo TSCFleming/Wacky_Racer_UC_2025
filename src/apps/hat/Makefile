@@ -1,5 +1,5 @@
-PERIPHERALS = pit
-DRIVERS =
+PERIPHERALS = pit pwm
+DRIVERS = pacer usb_serial nrf24 panic adxl345
 SRC = hat.c
 
 # Use low level of optimisation to simplify debugging

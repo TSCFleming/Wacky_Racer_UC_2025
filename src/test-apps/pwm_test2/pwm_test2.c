@@ -9,12 +9,12 @@
 #include "delay.h"
 #include "panic.h"
 
-#define PWM1_PIO PA1_PIO
-#define PWM2_PIO PA2_PIO
+#define PWM1_PIO PA16_PIO
+#define PWM2_PIO PA25_PIO
 
 // If you are using PWM to drive a motor you will need
 // to choose a lower frequency!
-#define PWM_FREQ_HZ 100e3
+#define PWM_FREQ_HZ 50
 
 static const pwm_cfg_t pwm1_cfg =
 {
@@ -22,7 +22,7 @@ static const pwm_cfg_t pwm1_cfg =
     .period = PWM_PERIOD_DIVISOR (PWM_FREQ_HZ),
     .duty = PWM_DUTY_DIVISOR (PWM_FREQ_HZ, 50),
     .align = PWM_ALIGN_LEFT,
-    .polarity = PWM_POLARITY_HIGH,
+    .polarity = PWM_POLARITY_LOW,
     .stop_state = PIO_OUTPUT_LOW
 };
 
@@ -41,7 +41,7 @@ int
 main (void)
 {
     pwm_t pwm1;
-    pwm_t pwm2;
+    //pwm_t pwm2;
 
     pio_config_set (LED_STATUS_PIO, PIO_OUTPUT_HIGH);
 
@@ -49,11 +49,11 @@ main (void)
     if (! pwm1)
         panic (LED_ERROR_PIO, 1);
 
-    pwm2 = pwm_init (&pwm2_cfg);
-    if (! pwm2)
-        panic (LED_ERROR_PIO, 2);
+    // pwm2 = pwm_init (&pwm2_cfg);
+    // if (! pwm2)
+    //     panic (LED_ERROR_PIO, 2);
 
-    pwm_channels_start (pwm_channel_mask (pwm1) | pwm_channel_mask (pwm2));
+    pwm_channels_start (pwm_channel_mask (pwm1));
 
     while (1)
     {

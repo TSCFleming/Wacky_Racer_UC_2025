@@ -1,10 +1,246 @@
-
+/* File:   
+   Author: 
+   Date:   
+   Descr:  
+*/
+#include "pwm.h"
+#include "nrf24.h"
+#include "pio.h"
+#include "delay.h"
 #include "target.h"
+#include "pacer.h"
+#include "usb_serial.h"
+#include "adxl345.h"
+#include "panic.h"
+#include "stdio.h"
+#include "mcu.h"
+#include "delay.h"
+#include <math.h>
 
+#ifndef ADXL345_ADDRESS
+#error ADXL345_ADDRESS must be defined
+#endif
+
+#define PACER_RATE 20
+#define ACCEL_POLL_RATE 10
+
+#define RADIO_CHANNEL1 1
+#define RADIO_CHANNEL2 2
+#define RADIO_CHANNEL3 3
+#define RADIO_CHANNEL4 4
+#define RADIO_CHANNEL 5
+#define RADIO_ADDRESS 0x0123456789LL
+#define RADIO_PAYLOAD_SIZE 32
+
+#define PWM1_PIO PA16_PIO
+#define PWM2_PIO PA25_PIO
+
+// If you are using PWM to drive a motor you will need
+// to choose a lower frequency!
+#define PWM_FREQ_HZ 50
+
+static const pwm_cfg_t pwm1_cfg =
+{
+    .pio = PWM1_PIO,
+    .period = PWM_PERIOD_DIVISOR (PWM_FREQ_HZ),
+    .duty = PWM_DUTY_DIVISOR (PWM_FREQ_HZ, 50),
+    .align = PWM_ALIGN_LEFT,
+    .polarity = PWM_POLARITY_LOW,
+    .stop_state = PIO_OUTPUT_LOW
+};
+
+static twi_cfg_t adxl345_twi_cfg =
+{
+    .channel = TWI_CHANNEL_0,
+    .period = TWI_PERIOD_DIVISOR (100000), // 100 kHz
+    .slave_addr = 0
+};
+
+int32_t impact = 0;
+int8_t radio_channel = RADIO_CHANNEL;
 
 int
 main (void)
 {
-    // TODO: write hat program here...
-    while (1) ;
+    pio_config_set (RADIO_CH1_PIO, PIO_PULLUP);
+    pio_config_set (RADIO_CH2_PIO, PIO_PULLUP);
+    pio_config_set (RADIO_CH3_PIO, PIO_PULLUP);
+    pio_config_set (RADIO_CH4_PIO, PIO_PULLUP);
+    if (!pio_input_get (RADIO_CH1_PIO)){
+        radio_channel = RADIO_CHANNEL1;
+    } else if (!pio_input_get (RADIO_CH2_PIO)){
+        radio_channel = RADIO_CHANNEL2;
+    } else if (!pio_input_get (RADIO_CH3_PIO)){
+        radio_channel = RADIO_CHANNEL3;
+    } else if (!pio_input_get (RADIO_CH4_PIO)){
+        radio_channel = RADIO_CHANNEL4;
+        impact = 1;
+    } 
+
+    spi_cfg_t spi_cfg =
+    {
+        .channel = 0,
+        .clock_speed_kHz = 1000,
+        .cs = RADIO_CS_PIO,
+        .mode = SPI_MODE_0,
+        .cs_mode = SPI_CS_MODE_FRAME,
+        .bits = 8
+    };
+    nrf24_cfg_t nrf24_cfg =
+    {
+        .channel = radio_channel,
+        .address = RADIO_ADDRESS,
+        .payload_size = RADIO_PAYLOAD_SIZE,
+        .ce_pio = RADIO_CE_PIO,
+        .irq_pio = RADIO_IRQ_PIO,
+        .spi = spi_cfg,
+    };
+    
+    twi_t adxl345_twi;
+    adxl345_t *adxl345;
+    nrf24_t *nrf;
+    int ticks = 0;
+    int count = 0;
+    
+
+    // Redirect stdio to USB serial
+    usb_serial_stdio_init ();
+
+    pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_LOW);
+    pio_output_set (LED_ERROR_PIO, ! LED_ACTIVE);
+    pio_config_set (LED_STATUS_PIO, PIO_OUTPUT_LOW);
+    pio_output_set (LED_STATUS_PIO, ! LED_ACTIVE);
+    pio_config_set (LED_BLUE_PIO, PIO_OUTPUT_LOW);
+    pio_output_set (LED_BLUE_PIO, LED_ACTIVE);
+
+    
+    pwm_t pwm1;
+    //pwm_t pwm2;
+
+
+    pwm1 = pwm_init (&pwm1_cfg);
+    if (! pwm1)
+        panic (LED_ERROR_PIO, 1);
+
+    // pwm2 = pwm_init (&pwm2_cfg);
+    // if (! pwm2)
+    //     panic (LED_ERROR_PIO, 2);
+    if (impact==1){
+        pwm_channels_start (pwm_channel_mask (pwm1));
+    }
+
+
+
+
+    pio_config_set (RADIO_POWER_ENABLE_PIO, PIO_OUTPUT_HIGH);
+    delay_ms (10);
+
+    // Initialise the TWI (I2C) bus for the ADXL345
+    adxl345_twi = twi_init (&adxl345_twi_cfg);
+
+    if (! adxl345_twi)
+        panic (LED_ERROR_PIO, 1);
+
+    // Initialise the ADXL345
+    adxl345 = adxl345_init (adxl345_twi, ADXL345_ADDRESS);
+
+    if (! adxl345)
+        panic (LED_ERROR_PIO, 2);
+
+    pacer_init (PACER_RATE);
+
+    nrf = nrf24_init (&nrf24_cfg);
+    if (! nrf)
+        panic (LED_ERROR_PIO, 2);
+
+    bool first_loop = false;
+    int16_t gravity = 0;
+
+    while (1)
+    {
+        char buffer[RADIO_PAYLOAD_SIZE + 1];
+        /* Wait until next clock tick.  */
+        pacer_wait ();
+
+        pio_output_toggle (LED_BLUE_PIO);
+
+        ticks++;
+        if (ticks < PACER_RATE / ACCEL_POLL_RATE)
+            continue;
+        ticks = 0;
+
+        pio_output_toggle (LED_STATUS_PIO);
+
+        /* Read in the accelerometer data.  */
+        if (! adxl345_is_ready (adxl345))
+        {
+            count++;
+            printf ("Waiting for accelerometer to be ready... %d\n", count);
+        }
+        else
+        {
+            int16_t accel[3];
+            if (adxl345_accel_read (adxl345, accel))
+            {
+                if (!first_loop) {
+                    gravity = accel[2];
+                    first_loop = true;
+                }
+                printf ("\n\nx: %5d  y: %5d  z: %5d\n", accel[0], accel[1], accel[2]);
+                
+                //our code
+                int16_t total = accel[0]*accel[0] + accel[1]*accel[1] + accel[2]*accel[2];
+                if (accel[1] > gravity) {accel[1] = gravity;}
+                if (accel[1] < -gravity) {accel[1] = -gravity;}
+                float pitch = asin(((float)accel[1])/((float)gravity));
+                float roll = atan(((float)accel[0])/((float)accel[2]));
+
+                
+                float thrust = 100*(pitch/(M_PI/2));
+                float tilt = roll/(M_PI/2); 
+
+                float R_Motor = 1.4*thrust+200*(-tilt)*(-tilt)*(-tilt);
+                float L_Motor = 1.4*thrust+200*(tilt)*(tilt)*(tilt);
+
+                if (R_Motor > 100){
+                    R_Motor = 100;
+                } else if (R_Motor < -100){
+                    R_Motor = -100;
+                }
+                if (L_Motor > 100){
+                    L_Motor = 100;
+                } else if (L_Motor < -100){
+                    L_Motor = -100;
+                }
+                if ((R_Motor > -5) && (R_Motor < 5)){
+                    R_Motor = 0;
+                }
+                if ((L_Motor > -5) && (L_Motor < 5)){
+                    L_Motor = 0;
+                } 
+
+
+                snprintf (buffer, sizeof (buffer), "%.0f|%.0f\r\n", L_Motor, R_Motor);
+
+                if (! nrf24_write (nrf, buffer, RADIO_PAYLOAD_SIZE)){
+                    pio_output_set (LED_ERROR_PIO, 1);
+                    printf("Radio Send Error\n");
+                } else {
+                    pio_output_set (LED_ERROR_PIO, 0);
+                }
+                //printf ("roll: %5f  pitch: %5f\n", roll, pitch);
+                //printf ("L_Motor: %5f  R_Motor: %5f   thrust: %5f    roll: %5f  pitch: %5f   tilt: %5f\n", L_Motor, R_Motor, thrust, roll, pitch, tilt);
+                printf("radio channel    %d\n", radio_channel);
+                printf ("\nL_Motor: %6.1f  R_Motor: %6.1f", L_Motor, R_Motor);
+            }
+            else
+            {
+                printf ("ERROR: failed to read acceleration\n");
+            }
+        }
+
+        if (impact==1){
+            // change freq here
+        }
+    }
 }

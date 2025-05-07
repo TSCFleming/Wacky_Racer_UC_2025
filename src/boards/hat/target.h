@@ -45,10 +45,10 @@
 #define LED_ERROR_PIO PA1_PIO
 #define LED_STATUS_PIO PA0_PIO
 #define LED_BLUE_PIO PA6_PIO
-//HAVE ASSIGNED UPTO HERE
+
 /* General  */
-#define APPENDAGE_PIO PA1_PIO
-#define SERVO_PWM_PIO PA2_PIO
+// #define APPENDAGE_PIO PA1_PIO
+// #define SERVO_PWM_PIO PA2_PIO
 
 /* Button  */
 #define BUTTON_PIO PA16_PIO
@@ -59,7 +59,17 @@
 #define RADIO_IRQ_PIO PA15_PIO
 #define RADIO_POWER_ENABLE_PIO PA10_PIO
 
+#define RADIO_CH1_PIO PB14_PIO
+#define RADIO_CH2_PIO PB13_PIO
+#define RADIO_CH3_PIO PB3_PIO
+#define RADIO_CH4_PIO PB2_PIO
+
 /* LED tape  */
-#define LEDTAPE_PIO PA16_PIO
+#define LEDTAPE_PIO PA18_PIO
+
+/* BUZZER  */
+#define BUZZER_PIO PA16_PIO
+
+
 
 #endif /* TARGET_H  */
