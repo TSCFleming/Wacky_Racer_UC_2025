@@ -10,11 +10,13 @@
 #include "target.h"
 #include "pacer.h"
 #include "usb_serial.h"
+#include "spi.h"
 #include "adxl345.h"
 #include "panic.h"
 #include "stdio.h"
 #include "mcu.h"
 #include "delay.h"
+#include "adc.h"
 #include <math.h>
 
 #ifndef ADXL345_ADDRESS
@@ -32,12 +34,13 @@
 #define RADIO_ADDRESS 0x0123456789LL
 #define RADIO_PAYLOAD_SIZE 32
 
-#define PWM1_PIO PA16_PIO
+#define PWM1_PIO PA16_PIO //Buzzer
 #define PWM2_PIO PA25_PIO
 
 // If you are using PWM to drive a motor you will need
 // to choose a lower frequency!
 #define PWM_FREQ_HZ 50
+//int pwm_freq_hz = 50;
 
 static const pwm_cfg_t pwm1_cfg =
 {
@@ -54,6 +57,14 @@ static twi_cfg_t adxl345_twi_cfg =
     .channel = TWI_CHANNEL_0,
     .period = TWI_PERIOD_DIVISOR (100000), // 100 kHz
     .slave_addr = 0
+};
+
+static const adc_cfg_t adc_cfg =
+{
+    .bits = 12,
+    .channels = BIT (ADC_CHANNEL_0),
+    .trigger = ADC_TRIGGER_SW,
+    .clock_speed_kHz = 1000
 };
 
 int32_t impact = 0;
@@ -76,6 +87,10 @@ main (void)
         radio_channel = RADIO_CHANNEL4;
         impact = 1;
     } 
+
+    adc_t batt_adc;
+    batt_adc = adc_init (&adc_cfg);
+    batt_adc->channels = BIT(BATTERY_ADC_CHANNEL);
 
     spi_cfg_t spi_cfg =
     {
@@ -107,12 +122,13 @@ main (void)
     usb_serial_stdio_init ();
 
     pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_LOW);
-    pio_output_set (LED_ERROR_PIO, ! LED_ACTIVE);
+    pio_output_set (LED_ERROR_PIO, LED_ACTIVE);
     pio_config_set (LED_STATUS_PIO, PIO_OUTPUT_LOW);
     pio_output_set (LED_STATUS_PIO, ! LED_ACTIVE);
     pio_config_set (LED_BLUE_PIO, PIO_OUTPUT_LOW);
     pio_output_set (LED_BLUE_PIO, LED_ACTIVE);
-
+    pio_config_set (LED_USB_PIO, PIO_OUTPUT_LOW);
+    pio_output_set (LED_USB_PIO, !LED_ACTIVE);
     
     pwm_t pwm1;
     //pwm_t pwm2;
@@ -122,17 +138,8 @@ main (void)
     if (! pwm1)
         panic (LED_ERROR_PIO, 1);
 
-    // pwm2 = pwm_init (&pwm2_cfg);
-    // if (! pwm2)
-    //     panic (LED_ERROR_PIO, 2);
-    if (impact==1){
-        pwm_channels_start (pwm_channel_mask (pwm1));
-    }
-
-
-
-
     pio_config_set (RADIO_POWER_ENABLE_PIO, PIO_OUTPUT_HIGH);
+    //pio_output_set(RADIO_POWER_ENABLE_PIO, 1);
     delay_ms (10);
 
     // Initialise the TWI (I2C) bus for the ADXL345
@@ -157,12 +164,13 @@ main (void)
     int16_t gravity = 0;
 
     while (1)
-    {
+    { 
         char buffer[RADIO_PAYLOAD_SIZE + 1];
+        char Recbuffer[RADIO_PAYLOAD_SIZE + 1];
         /* Wait until next clock tick.  */
         pacer_wait ();
 
-        pio_output_toggle (LED_BLUE_PIO);
+        
 
         ticks++;
         if (ticks < PACER_RATE / ACCEL_POLL_RATE)
@@ -170,6 +178,20 @@ main (void)
         ticks = 0;
 
         pio_output_toggle (LED_STATUS_PIO);
+
+        uint16_t data[1];
+        adc_read (batt_adc, data, sizeof (data));
+        printf (" %d\n", data[0]);
+
+        if (data[0] <= 2900) {
+            pio_output_toggle (LED_ERROR_PIO);
+            //Need to shut down radio enable
+            //pio_output_set(RADIO_POWER_ENABLE_PIO, 0);
+            //spi_shutdown(spi_t spi_cfg); DOESN"T WORK
+        } //else{
+            //pio_output_set(RADIO_POWER_ENABLE_PIO, 1);
+            //spi_wakeup(spi_t spi_cfg); DOESN'T WORK
+        //}
 
         /* Read in the accelerometer data.  */
         if (! adxl345_is_ready (adxl345))
@@ -188,7 +210,6 @@ main (void)
                 }
                 printf ("\n\nx: %5d  y: %5d  z: %5d\n", accel[0], accel[1], accel[2]);
                 
-                //our code
                 int16_t total = accel[0]*accel[0] + accel[1]*accel[1] + accel[2]*accel[2];
                 if (accel[1] > gravity) {accel[1] = gravity;}
                 if (accel[1] < -gravity) {accel[1] = -gravity;}
@@ -232,15 +253,40 @@ main (void)
                 //printf ("L_Motor: %5f  R_Motor: %5f   thrust: %5f    roll: %5f  pitch: %5f   tilt: %5f\n", L_Motor, R_Motor, thrust, roll, pitch, tilt);
                 printf("radio channel    %d\n", radio_channel);
                 printf ("\nL_Motor: %6.1f  R_Motor: %6.1f", L_Motor, R_Motor);
+
+                // uint8_t Recbytes;
+
+                // Redirect stdio to USB serial.
+                //usb_serial_stdio_init (); ? To fix
+
+                // Recbytes = nrf24_read (nrf, Recbuffer, RADIO_PAYLOAD_SIZE);
+                // if (Recbytes != 0){
+                //     Recbuffer[Recbytes] = 0;
+                //     printf ("%s\n", Recbuffer);
+                //     pio_output_toggle (LED_STATUS_PIO);
+                //     if (Recbuffer[Recbytes-1] == '1'){
+                //         impact = 1;
+                //     }   //Something interferes with transmission here
+                // }
+                
+                //uint32_t pwm_freq_hz = 1000;
+                if (impact==1){
+                    //pwm_freq_hz = 50;
+                    //pwm_frequency_set (pwm1, pwm_freq_hz);
+                    pwm_channels_start (pwm_channel_mask (pwm1));
+                } //else {
+                    //pwm_freq_hz++;
+                    //pwm_frequency_set (pwm1, pwm_freq_hz);
+                    //if (pwm_freq_hz > 3000){
+                        //pwm_freq_hz = 1000;
+                        //pwm_frequency_set (pwm1, pwm_freq_hz);
+                    //}
+                //}
             }
             else
             {
                 printf ("ERROR: failed to read acceleration\n");
             }
-        }
-
-        if (impact==1){
-            // change freq here
         }
     }
 }

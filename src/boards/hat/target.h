@@ -45,6 +45,7 @@
 #define LED_ERROR_PIO PA1_PIO
 #define LED_STATUS_PIO PA0_PIO
 #define LED_BLUE_PIO PA6_PIO
+#define LED_USB_PIO PA5_PIO
 
 /* General  */
 // #define APPENDAGE_PIO PA1_PIO
