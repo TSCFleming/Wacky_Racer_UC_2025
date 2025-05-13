@@ -1,0 +1,20 @@
+        // if (!nrf24_listen (nrf)){
+        //     panic (LED_ERROR_PIO, 6);
+        //     printf("Radio11111 receive Error\n");
+        // } else{
+        //     delay_ms (100);
+        //     if (! nrf24_read (nrf, Recbuffer, RADIO_PAYLOAD_SIZE)){
+        //         pio_output_set (LED_ERROR_PIO, 1);
+        //         printf("Radio22222 receive Error\n");
+        //     } 
+        //     else {
+        //         delay_ms (100);
+        //         pio_output_set (LED_ERROR_PIO, 0);
+        //         // Recbuffer[Recbytes] = 0;
+        //         printf ("%s\n", Recbuffer);
+        //     }
+        // }
+        // delay_ms (100);
+
+
+        

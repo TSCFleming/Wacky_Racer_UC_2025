@@ -14,10 +14,13 @@
 #include "adxl345.h"
 #include "panic.h"
 #include "stdio.h"
+#include "stdlib.h"
 #include "mcu.h"
 #include "delay.h"
 #include "adc.h"
 #include <math.h>
+#include <string.h>
+
 
 #ifndef ADXL345_ADDRESS
 #error ADXL345_ADDRESS must be defined
@@ -163,6 +166,7 @@ main (void)
     bool first_loop = false;
     int16_t gravity = 0;
 
+    timer_clock_enable (TIMER_CHANNEL_0);
     while (1)
     { 
         char buffer[RADIO_PAYLOAD_SIZE + 1];
@@ -193,6 +197,25 @@ main (void)
             //spi_wakeup(spi_t spi_cfg); DOESN'T WORK
         //}
 
+        
+        printf ("%ld\n", impact);
+        //uint32_t pwm_freq_hz = 1000;
+        if (impact != 0){
+            //pwm_freq_hz = 50;
+            //pwm_frequency_set (pwm1, pwm_freq_hz);
+            pwm_channels_start (pwm_channel_mask (pwm1));
+            impact -= 1;
+        } else {
+            //pwm_freq_hz++;
+            //pwm_frequency_set (pwm1, pwm_freq_hz);
+            //if (pwm_freq_hz > 3000){
+                //pwm_freq_hz = 1000;
+                //pwm_frequency_set (pwm1, pwm_freq_hz);
+            //}
+            pwm_channels_stop (pwm_channel_mask (pwm1));
+        }
+
+        nrf24_power_down (nrf);
         /* Read in the accelerometer data.  */
         if (! adxl345_is_ready (adxl345))
         {
@@ -240,52 +263,56 @@ main (void)
                     L_Motor = 0;
                 } 
 
-
-                snprintf (buffer, sizeof (buffer), "%.0f|%.0f\r\n", L_Motor, R_Motor);
-
-                if (! nrf24_write (nrf, buffer, RADIO_PAYLOAD_SIZE)){
-                    pio_output_set (LED_ERROR_PIO, 1);
-                    printf("Radio Send Error\n");
-                } else {
-                    pio_output_set (LED_ERROR_PIO, 0);
-                }
                 //printf ("roll: %5f  pitch: %5f\n", roll, pitch);
                 //printf ("L_Motor: %5f  R_Motor: %5f   thrust: %5f    roll: %5f  pitch: %5f   tilt: %5f\n", L_Motor, R_Motor, thrust, roll, pitch, tilt);
                 printf("radio channel    %d\n", radio_channel);
                 printf ("\nL_Motor: %6.1f  R_Motor: %6.1f", L_Motor, R_Motor);
+                char op1 = '+';
+                char op2 = '+';
+                if (L_Motor < 0) op1 = '-';
+                if (R_Motor < 0) op2 = '-';
 
-                // uint8_t Recbytes;
+                snprintf (buffer, sizeof (buffer), "%c%d|%c%d\r\n", op1, abs((int)L_Motor), op2, abs((int)R_Motor));
 
-                // Redirect stdio to USB serial.
-                //usb_serial_stdio_init (); ? To fix
-
-                // Recbytes = nrf24_read (nrf, Recbuffer, RADIO_PAYLOAD_SIZE);
-                // if (Recbytes != 0){
-                //     Recbuffer[Recbytes] = 0;
-                //     printf ("%s\n", Recbuffer);
-                //     pio_output_toggle (LED_STATUS_PIO);
-                //     if (Recbuffer[Recbytes-1] == '1'){
-                //         impact = 1;
-                //     }   //Something interferes with transmission here
-                // }
+                if (! nrf24_write (nrf, buffer, RADIO_PAYLOAD_SIZE)){
+                    pio_output_set (LED_ERROR_PIO, 1);
+                    printf("Radio Send Error\n");
+                } 
+                else {
+                    pio_output_set (LED_ERROR_PIO, 0);
+                }
                 
-                //uint32_t pwm_freq_hz = 1000;
-                if (impact==1){
-                    //pwm_freq_hz = 50;
-                    //pwm_frequency_set (pwm1, pwm_freq_hz);
-                    pwm_channels_start (pwm_channel_mask (pwm1));
-                } //else {
-                    //pwm_freq_hz++;
-                    //pwm_frequency_set (pwm1, pwm_freq_hz);
-                    //if (pwm_freq_hz > 3000){
-                        //pwm_freq_hz = 1000;
-                        //pwm_frequency_set (pwm1, pwm_freq_hz);
-                    //}
-                //}
             }
             else
             {
                 printf ("ERROR: failed to read acceleration\n");
+            }
+        }
+        nrf24_power_down (nrf);
+        uint8_t Recbytes;
+
+        if (!nrf24_listen (nrf)){
+            panic (LED_ERROR_PIO, 6);
+            printf("Radio receive Error\n");
+        } else{
+            
+            // if (nrf24_is_data_ready(nrf)){
+            delay_ms (100);
+            Recbytes = nrf24_read (nrf, Recbuffer, RADIO_PAYLOAD_SIZE);
+            delay_ms (100);
+            if (Recbytes != 0){
+                Recbuffer[Recbytes] = 0;
+                printf ("%s   %d\n", Recbuffer, sizeof(Recbuffer));
+                int out1;
+                sscanf(Recbuffer, "%d", &out1);
+                if (out1 == 101){
+                    impact = 3;
+                }
+                printf("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n");
+            //     pio_output_toggle (LED_STATUS_PIO);
+            //     if (Recbuffer[Recbytes-1] == '101'){
+            //         impact = 1;
+            //     }   //Something interferes with transmission here
             }
         }
     }

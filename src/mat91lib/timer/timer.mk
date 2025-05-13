@@ -1,0 +1,7 @@
+TIMER_DIR = $(MAT91LIB_DIR)/timer
+
+VPATH += $(TIMER_DIR)
+INCLUDES += -I$(TIMER_DIR)
+
+SRC += timer.c
+

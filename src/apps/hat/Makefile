@@ -1,4 +1,4 @@
-PERIPHERALS = pit pwm adc
+PERIPHERALS = pit pwm adc spi
 DRIVERS = pacer usb_serial nrf24 panic adxl345
 SRC = hat.c
 
