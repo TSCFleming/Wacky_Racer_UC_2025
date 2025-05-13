@@ -166,7 +166,7 @@ main (void)
     bool first_loop = false;
     int16_t gravity = 0;
 
-    timer_clock_enable (TIMER_CHANNEL_0);
+
     while (1)
     { 
         char buffer[RADIO_PAYLOAD_SIZE + 1];
@@ -214,7 +214,34 @@ main (void)
             //}
             pwm_channels_stop (pwm_channel_mask (pwm1));
         }
+        nrf24_power_down (nrf);
+        uint8_t Recbytes;
 
+        if (!nrf24_listen (nrf)){
+            panic (LED_ERROR_PIO, 6);
+            printf("Radio receive Error\n");
+        } else{
+            
+            // if (nrf24_is_data_ready(nrf)){
+            delay_ms (100);
+            Recbytes = nrf24_read (nrf, Recbuffer, RADIO_PAYLOAD_SIZE);
+            delay_ms (100);
+            if (Recbytes != 0){
+                Recbuffer[Recbytes] = 0;
+                printf ("%s   %d\n", Recbuffer, sizeof(Recbuffer));
+                int out1;
+                sscanf(Recbuffer, "%d", &out1);
+                if (out1 == 101){
+                    impact = 3;
+                }
+                printf("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n");
+            //     pio_output_toggle (LED_STATUS_PIO);
+            //     if (Recbuffer[Recbytes-1] == '101'){
+            //         impact = 1;
+            //     }   //Something interferes with transmission here
+            }
+        }
+        
         nrf24_power_down (nrf);
         /* Read in the accelerometer data.  */
         if (! adxl345_is_ready (adxl345))
@@ -288,32 +315,6 @@ main (void)
                 printf ("ERROR: failed to read acceleration\n");
             }
         }
-        nrf24_power_down (nrf);
-        uint8_t Recbytes;
-
-        if (!nrf24_listen (nrf)){
-            panic (LED_ERROR_PIO, 6);
-            printf("Radio receive Error\n");
-        } else{
-            
-            // if (nrf24_is_data_ready(nrf)){
-            delay_ms (100);
-            Recbytes = nrf24_read (nrf, Recbuffer, RADIO_PAYLOAD_SIZE);
-            delay_ms (100);
-            if (Recbytes != 0){
-                Recbuffer[Recbytes] = 0;
-                printf ("%s   %d\n", Recbuffer, sizeof(Recbuffer));
-                int out1;
-                sscanf(Recbuffer, "%d", &out1);
-                if (out1 == 101){
-                    impact = 3;
-                }
-                printf("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n");
-            //     pio_output_toggle (LED_STATUS_PIO);
-            //     if (Recbuffer[Recbytes-1] == '101'){
-            //         impact = 1;
-            //     }   //Something interferes with transmission here
-            }
-        }
+        
     }
 }
