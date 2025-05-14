@@ -20,7 +20,9 @@
 #include "adc.h"
 #include <math.h>
 #include <string.h>
+#include "ledtape.h"
 
+#define NUM_LEDS 22
 
 #ifndef ADXL345_ADDRESS
 #error ADXL345_ADDRESS must be defined
@@ -43,14 +45,14 @@
 // If you are using PWM to drive a motor you will need
 // to choose a lower frequency!
 
-//#define PWM_FREQ_HZ 50
-int32_t pwm_freq_hz = 1000;
+#define PWM_FREQ_HZ 50
+uint32_t pwm_freq_hz = 1000;
 
 static const pwm_cfg_t pwm1_cfg =
 {
     .pio = PWM1_PIO,
-    .period = PWM_PERIOD_DIVISOR (pwm_freq_hz),
-    .duty = PWM_DUTY_DIVISOR (pwm_freq_hz, 50),
+    .period = PWM_PERIOD_DIVISOR (PWM_FREQ_HZ),
+    .duty = PWM_DUTY_DIVISOR (PWM_FREQ_HZ, 50),
     .align = PWM_ALIGN_LEFT,
     .polarity = PWM_POLARITY_LOW,
     .stop_state = PIO_OUTPUT_LOW
@@ -120,7 +122,6 @@ main (void)
     nrf24_t *nrf;
     int ticks = 0;
     int count = 0;
-    
 
     // Redirect stdio to USB serial
     usb_serial_stdio_init ();
@@ -133,6 +134,8 @@ main (void)
     pio_output_set (LED_BLUE_PIO, LED_ACTIVE);
     pio_config_set (LED_USB_PIO, PIO_OUTPUT_LOW);
     pio_output_set (LED_USB_PIO, !LED_ACTIVE);
+    
+    pio_config_set (LEDTAPE_PIO, PIO_OUTPUT_LOW);
     
     pwm_t pwm1;
 
@@ -167,15 +170,32 @@ main (void)
     int16_t gravity = 0;
 
 
+    //LED STRIP
+    uint8_t leds[NUM_LEDS * 3];
+    int i;
+
+    for (i = 0; i < NUM_LEDS; i++)
+    {
+        // Set full green  GRB order
+        leds[i * 3] = 255;
+        leds[i * 3 + 1] = 0;
+        leds[i * 3 + 2] = 0;
+    }
+
     while (1)
     { 
+        pwm_channels_start (pwm_channel_mask (pwm1));
         if (pwm_freq_hz <= 3000){
             pwm_freq_hz++;
             pwm_frequency_set (pwm1, pwm_freq_hz);
-        else if (pwm_freq_hz > 3000){
+        } else if (pwm_freq_hz > 3000){
             pwm_freq_hz = 1000;
             pwm_frequency_set (pwm1, pwm_freq_hz);
         }
+
+        //Last two lines of LED strip
+        pacer_wait();
+        ledtape_write (LEDTAPE_PIO, leds, NUM_LEDS * 3);
         
         char buffer[RADIO_PAYLOAD_SIZE + 1];
         char Recbuffer[RADIO_PAYLOAD_SIZE + 1];
@@ -199,7 +219,7 @@ main (void)
 
         if (data[0] <= 2900) {
             pio_output_toggle (LED_ERROR_PIO);
-            //Need to shut down radio enable
+            //Need to shut down radio enable ONLY FOR KILLING MICRO IN SLEEP MODE
             //pio_output_set(RADIO_POWER_ENABLE_PIO, 0);
             //spi_shutdown(spi_t spi_cfg); DOESN'T WORK
         } //else{
