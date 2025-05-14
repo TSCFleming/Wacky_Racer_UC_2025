@@ -16,5 +16,29 @@
         // }
         // delay_ms (100);
 
+        // if (!nrf24_listen (nrf)){
+        //     panic (LED_ERROR_PIO, 6);
+        //     printf("Radio receive Error\n");
+        // } else{
+        // printf("radio channel    %d\n", radio_channel);
+        // delay_ms (100);
+        // printf("bbbbbbbbbbbbbbbbbBBBBBBBB\n");
+        
+        // }
+        /* Wait until next clock tick.  */
+
+
+        Music (Siren):
+        //uint32_t pwm_freq_hz = 1000;
+        //pwm_frequency_set (pwm1, pwm_freq_hz);
+
+        // else {
+        //pwm_freq_hz++;
+        /pwm_frequency_set (pwm1, pwm_freq_hz);
+        //if (pwm_freq_hz > 3000){
+        //pwm_freq_hz = 1000;
+        //pwm_frequency_set (pwm1, pwm_freq_hz);
+        //}
+
 
         

@@ -42,14 +42,15 @@
 
 // If you are using PWM to drive a motor you will need
 // to choose a lower frequency!
-#define PWM_FREQ_HZ 50
-//int pwm_freq_hz = 50;
+
+//#define PWM_FREQ_HZ 50
+int32_t pwm_freq_hz = 1000;
 
 static const pwm_cfg_t pwm1_cfg =
 {
     .pio = PWM1_PIO,
-    .period = PWM_PERIOD_DIVISOR (PWM_FREQ_HZ),
-    .duty = PWM_DUTY_DIVISOR (PWM_FREQ_HZ, 50),
+    .period = PWM_PERIOD_DIVISOR (pwm_freq_hz),
+    .duty = PWM_DUTY_DIVISOR (pwm_freq_hz, 50),
     .align = PWM_ALIGN_LEFT,
     .polarity = PWM_POLARITY_LOW,
     .stop_state = PIO_OUTPUT_LOW
@@ -106,7 +107,7 @@ main (void)
     };
     nrf24_cfg_t nrf24_cfg =
     {
-        .channel = RADIO_CHANNEL,
+        .channel = radio_channel,
         .address = RADIO_ADDRESS,
         .payload_size = RADIO_PAYLOAD_SIZE,
         .ce_pio = RADIO_CE_PIO,
@@ -168,25 +169,20 @@ main (void)
 
     while (1)
     { 
+        if (pwm_freq_hz <= 3000){
+            pwm_freq_hz++;
+            pwm_frequency_set (pwm1, pwm_freq_hz);
+        else if (pwm_freq_hz > 3000){
+            pwm_freq_hz = 1000;
+            pwm_frequency_set (pwm1, pwm_freq_hz);
+        }
+        
         char buffer[RADIO_PAYLOAD_SIZE + 1];
         char Recbuffer[RADIO_PAYLOAD_SIZE + 1];
-
         
         uint8_t Recbytes;
 
-        // if (!nrf24_listen (nrf)){
-        //     panic (LED_ERROR_PIO, 6);
-        //     printf("Radio receive Error\n");
-        // } else{
-        // printf("radio channel    %d\n", radio_channel);
-        // delay_ms (100);
-        // printf("bbbbbbbbbbbbbbbbbBBBBBBBB\n");
-        
-        // }
-        /* Wait until next clock tick.  */
         pacer_wait ();
-
-        
 
         ticks++;
         if (ticks < PACER_RATE / ACCEL_POLL_RATE){
@@ -205,27 +201,12 @@ main (void)
             pio_output_toggle (LED_ERROR_PIO);
             //Need to shut down radio enable
             //pio_output_set(RADIO_POWER_ENABLE_PIO, 0);
-            //spi_shutdown(spi_t spi_cfg); DOESN"T WORK
+            //spi_shutdown(spi_t spi_cfg); DOESN'T WORK
         } //else{
             //pio_output_set(RADIO_POWER_ENABLE_PIO, 1);
             //spi_wakeup(spi_t spi_cfg); DOESN'T WORK
         //}
 
-        
-        
-        // uint8_t bytes;
-        // bytes = nrf24_read (nrf, buffer, RADIO_PAYLOAD_SIZE);
-        // if (bytes != 0)
-        // {
-        //     buffer[bytes] = 0;
-        //     printf ("%s\n", buffer);
-        //     pio_output_toggle (LED_STATUS_PIO);
-        // }
-        
-        
-        
-        // nrf24_power_down (nrf);
-        // /* Read in the accelerometer data.  */
         if (! adxl345_is_ready (adxl345))
         {
             count++;
@@ -287,8 +268,6 @@ main (void)
                     pio_output_set (LED_ERROR_PIO, 1);
                     printf("Radio Send Error\n");
                     nrf24_power_down(nrf);
-                    
-                    // impact = 1;
                     int32_t flag = 10;
                     while((impact > 0) || (flag > 0)){
                         pacer_wait();
@@ -303,34 +282,22 @@ main (void)
                             }
                             printf("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n");
                         }
-
                         printf ("%ld\n", impact);
-                        //uint32_t pwm_freq_hz = 1000;
                         if (impact != 0){
-                            //pwm_freq_hz = 50;
-                            //pwm_frequency_set (pwm1, pwm_freq_hz);
+                            pwm_channels_stop (pwm_channel_mask (pwm1));
+                            pwm_freq_hz = 50;
+                            pwm_frequency_set (pwm1, pwm_freq_hz);
                             pwm_channels_start (pwm_channel_mask (pwm1));
                             impact -= 1;
                             if (impact == 0){
                                 pwm_channels_stop (pwm_channel_mask (pwm1));
                             } 
                         } 
-                        // else {
-                            //pwm_freq_hz++;
-                            //pwm_frequency_set (pwm1, pwm_freq_hz);
-                            //if (pwm_freq_hz > 3000){
-                                //pwm_freq_hz = 1000;
-                                //pwm_frequency_set (pwm1, pwm_freq_hz);
-                            //}
-                            
-                        // }
                         if (flag > 0) flag--;
                     }
-
                 } else {
                     pio_output_set (LED_ERROR_PIO, 0);
-                }
-                
+                } 
             }
             else
             {
