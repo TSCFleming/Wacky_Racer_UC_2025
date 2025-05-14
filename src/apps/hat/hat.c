@@ -33,8 +33,8 @@
 #define RADIO_CHANNEL2 2
 #define RADIO_CHANNEL3 3
 #define RADIO_CHANNEL4 4
-#define RADIO_CHANNEL 5
-#define RADIO_ADDRESS 0x0123456789LL
+#define RADIO_CHANNEL 94
+#define RADIO_ADDRESS 0x5449841052LL
 #define RADIO_PAYLOAD_SIZE 32
 
 #define PWM1_PIO PA16_PIO //Buzzer
@@ -106,7 +106,7 @@ main (void)
     };
     nrf24_cfg_t nrf24_cfg =
     {
-        .channel = radio_channel,
+        .channel = RADIO_CHANNEL,
         .address = RADIO_ADDRESS,
         .payload_size = RADIO_PAYLOAD_SIZE,
         .ce_pio = RADIO_CE_PIO,
@@ -134,8 +134,6 @@ main (void)
     pio_output_set (LED_USB_PIO, !LED_ACTIVE);
     
     pwm_t pwm1;
-    //pwm_t pwm2;
-
 
     pwm1 = pwm_init (&pwm1_cfg);
     if (! pwm1)
@@ -159,6 +157,7 @@ main (void)
 
     pacer_init (PACER_RATE);
 
+
     nrf = nrf24_init (&nrf24_cfg);
     if (! nrf)
         panic (LED_ERROR_PIO, 2);
@@ -171,14 +170,29 @@ main (void)
     { 
         char buffer[RADIO_PAYLOAD_SIZE + 1];
         char Recbuffer[RADIO_PAYLOAD_SIZE + 1];
+
+        
+        uint8_t Recbytes;
+
+        // if (!nrf24_listen (nrf)){
+        //     panic (LED_ERROR_PIO, 6);
+        //     printf("Radio receive Error\n");
+        // } else{
+        // printf("radio channel    %d\n", radio_channel);
+        // delay_ms (100);
+        // printf("bbbbbbbbbbbbbbbbbBBBBBBBB\n");
+        
+        // }
         /* Wait until next clock tick.  */
         pacer_wait ();
 
         
 
         ticks++;
-        if (ticks < PACER_RATE / ACCEL_POLL_RATE)
+        if (ticks < PACER_RATE / ACCEL_POLL_RATE){
+            nrf24_power_down (nrf);    
             continue;
+        }
         ticks = 0;
 
         pio_output_toggle (LED_STATUS_PIO);
@@ -198,52 +212,20 @@ main (void)
         //}
 
         
-        printf ("%ld\n", impact);
-        //uint32_t pwm_freq_hz = 1000;
-        if (impact != 0){
-            //pwm_freq_hz = 50;
-            //pwm_frequency_set (pwm1, pwm_freq_hz);
-            pwm_channels_start (pwm_channel_mask (pwm1));
-            impact -= 1;
-        } else {
-            //pwm_freq_hz++;
-            //pwm_frequency_set (pwm1, pwm_freq_hz);
-            //if (pwm_freq_hz > 3000){
-                //pwm_freq_hz = 1000;
-                //pwm_frequency_set (pwm1, pwm_freq_hz);
-            //}
-            pwm_channels_stop (pwm_channel_mask (pwm1));
-        }
-        nrf24_power_down (nrf);
-        uint8_t Recbytes;
-
-        if (!nrf24_listen (nrf)){
-            panic (LED_ERROR_PIO, 6);
-            printf("Radio receive Error\n");
-        } else{
-            
-            // if (nrf24_is_data_ready(nrf)){
-            delay_ms (100);
-            Recbytes = nrf24_read (nrf, Recbuffer, RADIO_PAYLOAD_SIZE);
-            delay_ms (100);
-            if (Recbytes != 0){
-                Recbuffer[Recbytes] = 0;
-                printf ("%s   %d\n", Recbuffer, sizeof(Recbuffer));
-                int out1;
-                sscanf(Recbuffer, "%d", &out1);
-                if (out1 == 101){
-                    impact = 3;
-                }
-                printf("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n");
-            //     pio_output_toggle (LED_STATUS_PIO);
-            //     if (Recbuffer[Recbytes-1] == '101'){
-            //         impact = 1;
-            //     }   //Something interferes with transmission here
-            }
-        }
         
-        nrf24_power_down (nrf);
-        /* Read in the accelerometer data.  */
+        // uint8_t bytes;
+        // bytes = nrf24_read (nrf, buffer, RADIO_PAYLOAD_SIZE);
+        // if (bytes != 0)
+        // {
+        //     buffer[bytes] = 0;
+        //     printf ("%s\n", buffer);
+        //     pio_output_toggle (LED_STATUS_PIO);
+        // }
+        
+        
+        
+        // nrf24_power_down (nrf);
+        // /* Read in the accelerometer data.  */
         if (! adxl345_is_ready (adxl345))
         {
             count++;
@@ -304,8 +286,48 @@ main (void)
                 if (! nrf24_write (nrf, buffer, RADIO_PAYLOAD_SIZE)){
                     pio_output_set (LED_ERROR_PIO, 1);
                     printf("Radio Send Error\n");
-                } 
-                else {
+                    nrf24_power_down(nrf);
+                    
+                    // impact = 1;
+                    int32_t flag = 10;
+                    while((impact > 0) || (flag > 0)){
+                        pacer_wait();
+                        if (nrf24_read (nrf, Recbuffer, RADIO_PAYLOAD_SIZE)){
+                            //delay_ms (100);
+                            //Recbuffer[Recbytes] = 0;
+                            printf ("%s   %d\n", Recbuffer, sizeof(Recbuffer));
+                            int out1;
+                            sscanf(Recbuffer, "%d", &out1);
+                            if (out1 == 101){
+                                impact = 10;
+                            }
+                            printf("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n");
+                        }
+
+                        printf ("%ld\n", impact);
+                        //uint32_t pwm_freq_hz = 1000;
+                        if (impact != 0){
+                            //pwm_freq_hz = 50;
+                            //pwm_frequency_set (pwm1, pwm_freq_hz);
+                            pwm_channels_start (pwm_channel_mask (pwm1));
+                            impact -= 1;
+                            if (impact == 0){
+                                pwm_channels_stop (pwm_channel_mask (pwm1));
+                            } 
+                        } 
+                        // else {
+                            //pwm_freq_hz++;
+                            //pwm_frequency_set (pwm1, pwm_freq_hz);
+                            //if (pwm_freq_hz > 3000){
+                                //pwm_freq_hz = 1000;
+                                //pwm_frequency_set (pwm1, pwm_freq_hz);
+                            //}
+                            
+                        // }
+                        if (flag > 0) flag--;
+                    }
+
+                } else {
                     pio_output_set (LED_ERROR_PIO, 0);
                 }
                 
