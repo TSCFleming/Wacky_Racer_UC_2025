@@ -46,7 +46,54 @@
 // to choose a lower frequency!
 
 #define PWM_FREQ_HZ 50
-uint32_t pwm_freq_hz = 1000;
+uint32_t pwm_freq_hz = 130;
+// char* song[4] = ["D1","D2","C1","C2"]
+// typedef struct NoteDict{
+//     char* note;
+//     int frequency;
+// } Note;
+// Note notes[] = {
+//     {"C1", 130},
+//     {"D1", 146},
+//     {"E1", 164},
+//     {"F1", 174},
+//     {"G1", 196},
+//     {"A1", 220},
+//     {"B1", 246},
+//     {"C2", 261},
+//     {"D2", 293},
+//     {"E2", 329},
+//     {"F2", 349},
+//     {"G2", 392},
+//     {"A2", 440},
+//     {"B2", 494},
+//     {"C3", 523}
+// };
+
+// int get_frequency(const char* note) {
+//     int size = sizeof(notes) / sizeof(notes[0]);
+//     for (int i = 0; i < size; i++) {
+//         if (strcmp(notes[i].note, note) == 0) {
+//             return notes[i].frequency;
+//         }
+//     }
+//     return -1; // Return -1 if note is not found
+// }
+// #define C1 130
+// #define D1 146
+// #define E1 164
+// #define F1 174
+// #define G1 196
+// #define A1 220
+// #define B1 246
+// #define C2 261
+// #define D2 293
+// #define E2 329
+// #define F2 349
+// #define G2 392
+// #define A2 440
+// #define B2 494
+// #define C3 523
 
 static const pwm_cfg_t pwm1_cfg =
 {
@@ -181,15 +228,30 @@ main (void)
         leds[i * 3 + 1] = 0;
         leds[i * 3 + 2] = 0;
     }
-
+     int8_t note_count = 0;
     while (1)
     { 
+        // int song_frequency = get_frequency(song[note_count]);
+        // pwm_freq_hz = song_frequency;
+        
+        
+        note_count++;
+        for (i = 0; i < NUM_LEDS; i++)
+        {
+            // Set full green  GRB order
+            leds[i * 3] = 255;
+            leds[i * 3 + 1] = note_count;
+            leds[i * 3 + 2] = abs(note_count-250);
+            if (note_count >250) note_count = 0;
+        }
         pwm_channels_start (pwm_channel_mask (pwm1));
-        if (pwm_freq_hz <= 3000){
-            pwm_freq_hz++;
+        if (pwm_freq_hz <= 523){
+            pwm_freq_hz = pwm_freq_hz*pow(2, 1/12);
+            printf("PWM Hz: %ld", pwm_freq_hz);
             pwm_frequency_set (pwm1, pwm_freq_hz);
-        } else if (pwm_freq_hz > 3000){
-            pwm_freq_hz = 1000;
+        } else if (pwm_freq_hz > 523){
+            pwm_freq_hz = 130;
+            printf("PWM Hz: %ld", pwm_freq_hz);
             pwm_frequency_set (pwm1, pwm_freq_hz);
         }
 
@@ -253,8 +315,8 @@ main (void)
                 float thrust = 100*(pitch/(M_PI/2));
                 float tilt = roll/(M_PI/2); 
 
-                float R_Motor = 1.4*thrust+200*(-tilt)*(-tilt)*(-tilt);
-                float L_Motor = 1.4*thrust+200*(tilt)*(tilt)*(tilt);
+                float R_Motor = 2*thrust+200*(-tilt)*(-tilt)*(-tilt);
+                float L_Motor = 2*thrust+200*(tilt)*(tilt)*(tilt);
 
                 if (R_Motor > 100){
                     R_Motor = 100;
@@ -305,7 +367,7 @@ main (void)
                         printf ("%ld\n", impact);
                         if (impact != 0){
                             pwm_channels_stop (pwm_channel_mask (pwm1));
-                            pwm_freq_hz = 50;
+                            pwm_freq_hz = 1000;
                             pwm_frequency_set (pwm1, pwm_freq_hz);
                             pwm_channels_start (pwm_channel_mask (pwm1));
                             impact -= 1;
