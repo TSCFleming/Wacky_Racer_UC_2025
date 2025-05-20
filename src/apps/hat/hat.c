@@ -123,6 +123,51 @@ static const adc_cfg_t adc_cfg =
 int32_t impact = 0;
 int8_t radio_channel = RADIO_CHANNEL;
 
+//LED STRIP
+uint8_t leds[NUM_LEDS * 3];
+int i;
+int loop_count = 0;
+
+void update_led_tape (void)
+{
+    loop_count++;
+    for (int i = 0; i < NUM_LEDS; i++)
+        {
+            if (pwm_freq_hz == 1000){
+                leds[i * 3] = 0;
+                leds[i * 3 + 1] = 255;
+                leds[i * 3 + 2] = 0;
+            } else{
+                if (loop_count > NUM_LEDS) loop_count = 0;
+                int position = (i + loop_count) % NUM_LEDS;  // Use position + loop_count to spread and shift the spectrum
+        
+                // Mapping the position to RGB values
+                if (position < 8) {
+                    // Red to Green
+                    leds[i * 3 + 1] = 255 - (position * 11);      // Red channel
+                    leds[i * 3] = position * 11;          // Green channel
+                    leds[i * 3 + 2] = 0;                     // Blue channel
+                } else if (position < 16) {
+                    // Green to Blue
+                    position -= 8;
+                    leds[i * 3 + 1] = 0;                         // Red channel
+                    leds[i * 3] = 255 - (position * 11);  // Green channel
+                    leds[i * 3 + 2] = position * 11;          // Blue channel
+                } else {
+                    // Blue to Red
+                    position -= 16;
+                    leds[i * 3 + 1] = position * 11;              // Red channel
+                    leds[i * 3] = 0;                     // Green channel
+                    leds[i * 3 + 2] = 255 - (position * 11);  // Blue channel
+                }
+
+            }
+            // Set full green  GRB order
+        }
+    //Last two lines of LED strip
+    pacer_wait();
+    ledtape_write (LEDTAPE_PIO, leds, NUM_LEDS * 3);
+}
 int
 main (void)
 {
@@ -138,7 +183,6 @@ main (void)
         radio_channel = RADIO_CHANNEL3;
     } else if (!pio_input_get (RADIO_CH4_PIO)){
         radio_channel = RADIO_CHANNEL4;
-        impact = 1;
     } 
 
     adc_t batt_adc;
@@ -217,9 +261,8 @@ main (void)
     int16_t gravity = 0;
 
 
-    //LED STRIP
-    uint8_t leds[NUM_LEDS * 3];
-    int i;
+    
+    
 
     for (i = 0; i < NUM_LEDS; i++)
     {
@@ -228,22 +271,14 @@ main (void)
         leds[i * 3 + 1] = 0;
         leds[i * 3 + 2] = 0;
     }
-     int8_t note_count = 0;
     while (1)
     { 
         // int song_frequency = get_frequency(song[note_count]);
         // pwm_freq_hz = song_frequency;
         
         
-        note_count++;
-        for (i = 0; i < NUM_LEDS; i++)
-        {
-            // Set full green  GRB order
-            leds[i * 3] = 255;
-            leds[i * 3 + 1] = note_count;
-            leds[i * 3 + 2] = abs(note_count-250);
-            if (note_count >250) note_count = 0;
-        }
+
+        
         pwm_channels_start (pwm_channel_mask (pwm1));
         if (pwm_freq_hz <= 523){
             pwm_freq_hz = pwm_freq_hz*pow(2, 1/12);
@@ -255,9 +290,7 @@ main (void)
             pwm_frequency_set (pwm1, pwm_freq_hz);
         }
 
-        //Last two lines of LED strip
-        pacer_wait();
-        ledtape_write (LEDTAPE_PIO, leds, NUM_LEDS * 3);
+        
         
         char buffer[RADIO_PAYLOAD_SIZE + 1];
         char Recbuffer[RADIO_PAYLOAD_SIZE + 1];
@@ -272,6 +305,8 @@ main (void)
             continue;
         }
         ticks = 0;
+
+        update_led_tape();
 
         pio_output_toggle (LED_STATUS_PIO);
 
@@ -345,14 +380,16 @@ main (void)
                 if (R_Motor < 0) op2 = '-';
 
                 snprintf (buffer, sizeof (buffer), "%c%d|%c%d\r\n", op1, abs((int)L_Motor), op2, abs((int)R_Motor));
-
+                
                 if (! nrf24_write (nrf, buffer, RADIO_PAYLOAD_SIZE)){
                     pio_output_set (LED_ERROR_PIO, 1);
                     printf("Radio Send Error\n");
                     nrf24_power_down(nrf);
                     int32_t flag = 10;
                     while((impact > 0) || (flag > 0)){
+
                         pacer_wait();
+                        
                         if (nrf24_read (nrf, Recbuffer, RADIO_PAYLOAD_SIZE)){
                             //delay_ms (100);
                             //Recbuffer[Recbytes] = 0;
@@ -361,13 +398,16 @@ main (void)
                             sscanf(Recbuffer, "%d", &out1);
                             if (out1 == 101){
                                 impact = 10;
+                                
                             }
                             printf("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n");
                         }
                         printf ("%ld\n", impact);
                         if (impact != 0){
+                            
                             pwm_channels_stop (pwm_channel_mask (pwm1));
                             pwm_freq_hz = 1000;
+
                             pwm_frequency_set (pwm1, pwm_freq_hz);
                             pwm_channels_start (pwm_channel_mask (pwm1));
                             impact -= 1;
@@ -375,6 +415,7 @@ main (void)
                                 pwm_channels_stop (pwm_channel_mask (pwm1));
                             } 
                         } 
+                        update_led_tape();
                         if (flag > 0) flag--;
                     }
                 } else {
