@@ -52,7 +52,7 @@
 // #define SERVO_PWM_PIO PA2_PIO
 
 /* Button  */
-#define BUTTON_PIO PA16_PIO
+#define MUSIC_BUTTON_PIO PA21_PIO
 
 /* Radio  */
 #define RADIO_CS_PIO PA11_PIO

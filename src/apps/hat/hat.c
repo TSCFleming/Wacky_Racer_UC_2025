@@ -47,7 +47,35 @@
 
 #define PWM_FREQ_HZ 50
 uint32_t pwm_freq_hz = 130;
-// char* song[4] = ["D1","D2","C1","C2"]
+// int song[4] ={130,261,523,220};
+#define C1 130
+#define D1 146
+#define E1 164
+#define F1 174
+#define G1 196
+#define A1 220
+#define B1 246
+#define C2 261
+#define D2 293
+#define E2 329
+#define F2 349
+#define G2 392
+#define GS 415
+#define A2 440
+#define B2 494
+#define C3 523
+#define D3 587
+#define BL 0
+// int song[] = {
+//     E2, E2, E2, C3, E2, C3, E2, C3, // "E E E C E C E C"
+//     G2, E2, C3, G2, E2, G2, A2, B2, // "G E C G E G A B"
+//     A2, B2, C3, D3, C3, B2, A2, G2, // "A B C D C B A G"
+//     G2, E2, C3, G2, E2, G2, A2, B2  // "G E C G E G A B"
+// };
+int song[] = {
+    D2,D2,D3,BL,A2,BL,BL,GS,BL,G2,BL,F2,F2,D2,F2,G2,C2,C2,D3,BL,A2,BL,BL,GS,BL,G2,BL,F2,F2,D2,F2,G2,B1,B1,D3,BL,A2,BL,BL,GS,BL,G2,BL,F2,F2,D2,F2,G2
+};
+
 // typedef struct NoteDict{
 //     char* note;
 //     int frequency;
@@ -123,6 +151,24 @@ static const adc_cfg_t adc_cfg =
 int32_t impact = 0;
 int8_t radio_channel = RADIO_CHANNEL;
 
+int play_music(pwm_t pwm_music)
+{
+    for (int i = 0; i < (int)(sizeof(song)/sizeof(int)) ; i++)
+    {
+        // pacer_wait();
+        pwm_channels_stop (pwm_channel_mask (pwm_music));
+        delay_ms(25);
+        pwm_freq_hz = song[i]*2;
+        if (pwm_freq_hz != 0){
+            pwm_frequency_set (pwm_music, pwm_freq_hz);
+            pwm_channels_start (pwm_channel_mask (pwm_music));
+        }
+        delay_ms(300);
+    }
+    pwm_channels_stop (pwm_channel_mask (pwm_music));
+    return 1;
+}
+
 //LED STRIP
 uint8_t leds[NUM_LEDS * 3];
 int i;
@@ -144,21 +190,21 @@ void update_led_tape (void)
                 // Mapping the position to RGB values
                 if (position < 8) {
                     // Red to Green
-                    leds[i * 3 + 1] = 255 - (position * 11);      // Red channel
-                    leds[i * 3] = position * 11;          // Green channel
+                    leds[i * 3 + 1] = 255 - (position * 31);      // Red channel
+                    leds[i * 3] = position * 31;          // Green channel
                     leds[i * 3 + 2] = 0;                     // Blue channel
                 } else if (position < 16) {
                     // Green to Blue
                     position -= 8;
                     leds[i * 3 + 1] = 0;                         // Red channel
-                    leds[i * 3] = 255 - (position * 11);  // Green channel
-                    leds[i * 3 + 2] = position * 11;          // Blue channel
+                    leds[i * 3] = 255 - (position * 31);  // Green channel
+                    leds[i * 3 + 2] = position * 31;          // Blue channel
                 } else {
                     // Blue to Red
                     position -= 16;
-                    leds[i * 3 + 1] = position * 11;              // Red channel
+                    leds[i * 3 + 1] = position * 42;              // Red channel
                     leds[i * 3] = 0;                     // Green channel
-                    leds[i * 3 + 2] = 255 - (position * 11);  // Blue channel
+                    leds[i * 3 + 2] = 255 - (position * 42);  // Blue channel
                 }
 
             }
@@ -168,6 +214,7 @@ void update_led_tape (void)
     pacer_wait();
     ledtape_write (LEDTAPE_PIO, leds, NUM_LEDS * 3);
 }
+
 int
 main (void)
 {
@@ -222,11 +269,13 @@ main (void)
     pio_config_set (LED_STATUS_PIO, PIO_OUTPUT_LOW);
     pio_output_set (LED_STATUS_PIO, ! LED_ACTIVE);
     pio_config_set (LED_BLUE_PIO, PIO_OUTPUT_LOW);
-    pio_output_set (LED_BLUE_PIO, LED_ACTIVE);
+    pio_output_set (LED_BLUE_PIO, ! LED_ACTIVE);
     pio_config_set (LED_USB_PIO, PIO_OUTPUT_LOW);
     pio_output_set (LED_USB_PIO, !LED_ACTIVE);
     
     pio_config_set (LEDTAPE_PIO, PIO_OUTPUT_LOW);
+
+    pio_config_set (MUSIC_BUTTON_PIO, PIO_PULLUP);
     
     pwm_t pwm1;
 
@@ -279,16 +328,16 @@ main (void)
         
 
         
-        pwm_channels_start (pwm_channel_mask (pwm1));
-        if (pwm_freq_hz <= 523){
-            pwm_freq_hz = pwm_freq_hz*pow(2, 1/12);
-            printf("PWM Hz: %ld", pwm_freq_hz);
-            pwm_frequency_set (pwm1, pwm_freq_hz);
-        } else if (pwm_freq_hz > 523){
-            pwm_freq_hz = 130;
-            printf("PWM Hz: %ld", pwm_freq_hz);
-            pwm_frequency_set (pwm1, pwm_freq_hz);
-        }
+        // pwm_channels_start (pwm_channel_mask (pwm1));
+        // if (pwm_freq_hz <= 523){
+        //     pwm_freq_hz = pwm_freq_hz*pow(2, 1/12);
+        //     printf("PWM Hz: %ld", pwm_freq_hz);
+        //     pwm_frequency_set (pwm1, pwm_freq_hz);
+        // } else if (pwm_freq_hz > 523){
+        //     pwm_freq_hz = 130;
+        //     printf("PWM Hz: %ld", pwm_freq_hz);
+        //     pwm_frequency_set (pwm1, pwm_freq_hz);
+        // }
 
         
         
@@ -306,6 +355,13 @@ main (void)
         }
         ticks = 0;
 
+        if (!pio_input_get (MUSIC_BUTTON_PIO)){
+            int music_done = 0;
+            while (music_done == 0){
+                pacer_wait();
+                music_done = play_music (pwm1);
+            }
+        }
         update_led_tape();
 
         pio_output_toggle (LED_STATUS_PIO);
@@ -314,15 +370,16 @@ main (void)
         adc_read (batt_adc, data, sizeof (data));
         printf (" %d\n", data[0]);
 
-        if (data[0] <= 2900) {
-            pio_output_toggle (LED_ERROR_PIO);
+        if (data[0] <= 2700) {
+            pio_output_set (LED_BLUE_PIO, LED_ACTIVE);
             //Need to shut down radio enable ONLY FOR KILLING MICRO IN SLEEP MODE
             //pio_output_set(RADIO_POWER_ENABLE_PIO, 0);
             //spi_shutdown(spi_t spi_cfg); DOESN'T WORK
-        } //else{
+        } else{
+            pio_output_set (LED_BLUE_PIO, ! LED_ACTIVE);
             //pio_output_set(RADIO_POWER_ENABLE_PIO, 1);
             //spi_wakeup(spi_t spi_cfg); DOESN'T WORK
-        //}
+        }
 
         if (! adxl345_is_ready (adxl345))
         {
@@ -413,6 +470,7 @@ main (void)
                             impact -= 1;
                             if (impact == 0){
                                 pwm_channels_stop (pwm_channel_mask (pwm1));
+                                pwm_freq_hz = 0;
                             } 
                         } 
                         update_led_tape();

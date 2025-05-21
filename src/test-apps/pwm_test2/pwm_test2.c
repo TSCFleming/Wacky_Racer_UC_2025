@@ -14,7 +14,7 @@
 
 // If you are using PWM to drive a motor you will need
 // to choose a lower frequency!
-#define PWM_FREQ_HZ 50
+#define PWM_FREQ_HZ 500
 
 static const pwm_cfg_t pwm1_cfg =
 {
