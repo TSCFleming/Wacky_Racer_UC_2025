@@ -48,39 +48,26 @@
 #define MATCH_LENGTH 20
 
 
-
 // Direction codes (21-bit patterns)
 const char *UP    =    "01010101001101010101";
 const char *DOWN  =    "10101010011010101001";
 const char *LEFT  =    "10101010100110101001";
 const char *RIGHT =    "01010101010011010101";
+const char *MID  =     "10101010101001011001";
+const char *ONE  =     "10101010101010101001";
+const char *TWO =      "01010101010101010011";
+const char *THREE  =   "10101010101010100101";
+
+char * MOTORS_OFF = "+0|+0";
+char * MOTORS_FORWARD = "+95|+95";
+char * MOTORS_BACKWARD = "-95|-95";
+char * MOTORS_RIGHT = "+0|+80";
+char * MOTORS_LEFT = "+80|+0";
 
 char bitstring[MAX_BITSTRING_LENGTH + 1];
 uint8_t bit_index = 0;
 
-void check_direction(void)
-{
-    bitstring[bit_index] = '\0';  // null-terminate
 
-    const char *tail = bitstring;
-    if (bit_index >= MATCH_LENGTH)
-        tail = &bitstring[bit_index - MATCH_LENGTH];  // point to last 21 bits
-
-    if (strncmp(tail, UP, MATCH_LENGTH) == 0)
-        printf(" → Direction: UP\n");
-    else if (strncmp(tail, DOWN, MATCH_LENGTH) == 0)
-        printf(" → Direction: DOWN\n");
-    else if (strncmp(tail, LEFT, MATCH_LENGTH) == 0)
-        printf(" → Direction: LEFT\n");
-    else if (strncmp(tail, RIGHT, MATCH_LENGTH) == 0)
-        printf(" → Direction: RIGHT\n");
-    else
-        printf(" → Unknown command: %s VS UP = %s\n", tail, UP);
-
-    // Reset for next sequence
-    bit_index = 0;
-    bitstring[0] = '\0';
-}
 
 //-----------------------------------------------------
 int8_t radio_channel = RADIO_CHANNEL;
@@ -124,8 +111,7 @@ static pwm_cfg_t pwm_right_b_cfg = {
     .stop_state = PIO_OUTPUT_LOW
 };
 
-static const adc_cfg_t adc_cfg =
-{
+static const adc_cfg_t adc_cfg ={
 .bits = 12,
 .channels = BIT (ADC_CHANNEL_5),
 .trigger = ADC_TRIGGER_SW,
@@ -142,9 +128,9 @@ void update_pwm_forward(int duty_cycle, int motor) {
     switch (motor) {
         case 1:
             // pio_config_set(MOTOR_LEFT_B_PWM_PIO, PIO_OUTPUT_LOW);
-            pwm_left_a_cfg.duty = PWM_DUTY_DIVISOR(PWM_FREQ_HZ, duty_cycle);
+            pwm_left_a_cfg.duty = PWM_DUTY_DIVISOR(PWM_FREQ_HZ, 0);
 
-            pwm_left_b_cfg.duty = PWM_DUTY_DIVISOR(PWM_FREQ_HZ, 0);
+            pwm_left_b_cfg.duty = PWM_DUTY_DIVISOR(PWM_FREQ_HZ, duty_cycle);
             // pwm_left_a = pwm_init(&pwm_left_a_cfg);
             if (!pwm_left_a)
                 panic(LED_ERROR_PIO, 1);
@@ -154,9 +140,10 @@ void update_pwm_forward(int duty_cycle, int motor) {
 
         case 2:
             // pio_config_set(MOTOR_RIGHT_B_PWM_PIO, PIO_OUTPUT_LOW);
-            pwm_right_a_cfg.duty = PWM_DUTY_DIVISOR(PWM_FREQ_HZ, duty_cycle);
+            pwm_right_a_cfg.duty = PWM_DUTY_DIVISOR(PWM_FREQ_HZ, 0);
 
-            pwm_right_b_cfg.duty = PWM_DUTY_DIVISOR(PWM_FREQ_HZ, 0);
+            pwm_right_b_cfg.duty = PWM_DUTY_DIVISOR(PWM_FREQ_HZ, duty_cycle);
+            
             // pwm_right_a = pwm_init(&pwm_right_a_cfg);
             if (!pwm_right_a)
                 panic(LED_ERROR_PIO, 1);
@@ -170,9 +157,9 @@ void update_pwm_reverse(int duty_cycle, int motor) {
     switch (motor) {
         case 1:
             // pio_config_set(MOTOR_LEFT_A_PWM_PIO, PIO_OUTPUT_LOW);
-            pwm_left_b_cfg.duty = PWM_DUTY_DIVISOR(PWM_FREQ_HZ, duty_cycle);
+            pwm_left_b_cfg.duty = PWM_DUTY_DIVISOR(PWM_FREQ_HZ, 0);
 
-            pwm_left_a_cfg.duty = PWM_DUTY_DIVISOR(PWM_FREQ_HZ, 0);
+            pwm_left_a_cfg.duty = PWM_DUTY_DIVISOR(PWM_FREQ_HZ, duty_cycle);
             // pwm_left_b = pwm_init(&pwm_left_b_cfg);
             if (!pwm_left_b)
                 panic(LED_ERROR_PIO, 1);
@@ -182,9 +169,10 @@ void update_pwm_reverse(int duty_cycle, int motor) {
 
         case 2:
             // pio_config_set(MOTOR_RIGHT_A_PWM_PIO, PIO_OUTPUT_LOW);
-            pwm_right_b_cfg.duty = PWM_DUTY_DIVISOR(PWM_FREQ_HZ, duty_cycle);
+            pwm_right_b_cfg.duty = PWM_DUTY_DIVISOR(PWM_FREQ_HZ, 0);
 
-            pwm_right_a_cfg.duty = PWM_DUTY_DIVISOR(PWM_FREQ_HZ, 0);
+            pwm_right_a_cfg.duty = PWM_DUTY_DIVISOR(PWM_FREQ_HZ, duty_cycle);
+            
             // pwm_right_b = pwm_init(&pwm_right_b_cfg);
             if (!pwm_right_b)
                 panic(LED_ERROR_PIO, 1);
@@ -228,14 +216,76 @@ void pwm(char pwm_string[]) {
             printf("Invalid direction: %c\n", dir2);
     }
     pwm_right_b = pwm_init(&pwm_right_b_cfg);
+    pwm_right_b = pwm_init(&pwm_right_b_cfg);
     pwm_left_b = pwm_init(&pwm_left_b_cfg);
     pwm_left_a = pwm_init(&pwm_left_a_cfg);
     pwm_right_a = pwm_init(&pwm_right_a_cfg);
+    
     pwm_channels_start(pwm_channel_mask(pwm_left_a) | pwm_channel_mask(pwm_left_b) |
                            pwm_channel_mask(pwm_right_a) | pwm_channel_mask(pwm_right_b));
+    pwm_channels_start (pwm_channel_mask (pwm_right_b));
 }
 
+void check_direction(void)
+{
+    bitstring[bit_index] = '\0';  // null-terminate
 
+    const char *tail = bitstring;
+    if (bit_index >= MATCH_LENGTH)
+        tail = &bitstring[bit_index - MATCH_LENGTH];  // point to last 21 bits
+
+    if (strncmp(tail, UP, MATCH_LENGTH) == 0) {
+        printf(" → Direction: UP\n");
+        pwm(MOTORS_FORWARD);
+    }
+    else if (strncmp(tail, DOWN, MATCH_LENGTH) == 0) {
+        printf(" → Direction: DOWN\n");
+        pwm(MOTORS_BACKWARD);
+    }
+    else if (strncmp(tail, LEFT, MATCH_LENGTH) == 0) {
+        printf(" → Direction: LEFT\n");
+        pwm(MOTORS_LEFT);
+    }
+    else if (strncmp(tail, RIGHT, MATCH_LENGTH) == 0) {
+        printf(" → Direction: RIGHT\n");
+        pwm(MOTORS_RIGHT);
+    }
+    else if (strncmp(tail, MID, MATCH_LENGTH) == 0) {
+        printf(" → Direction: STOP\n");
+        pwm(MOTORS_OFF);
+    }
+    else if (strncmp(tail, ONE, MATCH_LENGTH) == 0) {
+        printf(" → Speed: 1\n");
+        MOTORS_FORWARD = "+80|+80";
+        MOTORS_BACKWARD = "-80|-80";
+        MOTORS_RIGHT = "+0|+75";
+        MOTORS_LEFT = "+75|+0";
+    }
+    else if (strncmp(tail, TWO, MATCH_LENGTH) == 0) {
+        printf(" → Speed: 2\n");
+        MOTORS_FORWARD = "+90|+90";
+        MOTORS_BACKWARD = "-90|-90";
+        MOTORS_RIGHT = "+0|+85";
+        MOTORS_LEFT = "+85|+0";
+
+    }
+    else if (strncmp(tail, THREE, MATCH_LENGTH) == 0) {
+        printf(" → Speed: 3\n");
+        MOTORS_FORWARD = "+100|+100";
+        MOTORS_BACKWARD = "-100|-100";
+        MOTORS_RIGHT = "+0|+95";
+        MOTORS_LEFT = "+95|+0";
+
+    }
+    else {
+        printf(" → Unknown command: %s VS UP = %s\n", tail, UP);
+        // pwm(MOTORS_OFF);
+    }
+    // Reset for next sequence
+    
+    bit_index = 0;
+    bitstring[0] = '\0';
+}
 
 int main(void) {
 
@@ -341,7 +391,7 @@ int main(void) {
         leds_purple[i * 3 + 1] = 0;
         leds_purple[i * 3 + 2] = 255;
     }
-
+    ledtape_write (LEDTAPE_PIO, leds_green, NUM_LEDS * 3);
     int ir_recieve_mode = 0;
     while (1) 
     {
@@ -402,6 +452,7 @@ int main(void) {
                 printf("wait: %d\n", wait);
                 wait += 1;
             }
+            ledtape_write (LEDTAPE_PIO, leds_green, NUM_LEDS * 3);
         } 
         else 
         {
@@ -425,7 +476,8 @@ int main(void) {
             ir_recieve_mode = 0;
         }
 
-        if (ir_recieve_mode == 1) {
+        while (ir_recieve_mode == 1) {
+            // pwm(MOTORS_OFF);
             // // Wait for an IR signal
             // int32_t ir_data = ir_rc5_rx_read();
             
@@ -435,14 +487,17 @@ int main(void) {
             //     // int command = decode_ir_command(ir_data); // You'll need to implement the decoder
             //     // handle_ir_command(command); // Move the motors accordingly
             // }
+            // printf("test point 1\n");
             uint8_t state = pio_input_get(PA20_PIO);
             if (state != last_state)
             {
                 uint32_t now = sysclock_micros();
                 uint32_t dt = now - last_time;
-
+                //printf("test point 2\n");
                 if (dt > GAP_THRESHOLD)
                 {
+                    printf("test point 3\n");
+                    
                     if (bit_index > 0)
                         check_direction();
                 }
@@ -459,10 +514,53 @@ int main(void) {
                             bitstring[bit_index++] = bit + '0';  // store as '0' or '1'
                     }
                 }
-
+                // pwm(MOTORS_OFF);
                 last_time = now;
                 last_state = state;
             }   
+            if (pio_input_get(BUTTON_PIO) == 0) {
+                ledtape_write (LEDTAPE_PIO, leds_green, NUM_LEDS * 3);
+                ir_recieve_mode = 0;
+            }
+            // Recognizes if the bumper is hit
+            if ((pio_input_get(BUMPER_PIO) == 0) && (bumper_hit == 0)) 
+            {
+                bumper_hit = 1;
+                pio_output_low(LED_STATUS_PIO);
+                pwm(motors_off);
+        
+                // While waiting for 5 sec send bumper signal to the other board
+                printf("Bumper hit man down.\n");
+                int wait = 0;
+                nrf24_power_down(nrf);
+
+                while (wait <= 105) 
+                {
+                    ledtape_write (LEDTAPE_PIO, leds_red, NUM_LEDS * 3);
+                    char buffer[RADIO_PAYLOAD_SIZE + 1];
+                    pwm(motors_off);
+                    pacer_wait();
+                    pio_output_toggle(LED_STATUS_PIO);
+                    snprintf(buffer, sizeof(buffer), "101");
+                    if (!nrf24_write(nrf, buffer, RADIO_PAYLOAD_SIZE))
+                        pio_output_set(LED_ERROR_PIO, 0);
+                    else
+                        pio_output_set(LED_ERROR_PIO, 1);
+                    printf("wait: %d\n", wait);
+                    wait += 1;
+                }
+                ledtape_write (LEDTAPE_PIO, leds_blue, NUM_LEDS * 3);
+            } 
+            else 
+            {
+                pio_output_high(LED_STATUS_PIO);
+                // printf("N.\n");
+            }
+        
+            if ((pio_input_get(BUMPER_PIO) == 0) && (bumper_hit == 1)) 
+            {
+                bumper_hit = 0;
+            }
         }
         
 
@@ -550,4 +648,4 @@ int main(void) {
     //     //         handle_ir_command(command); // Move the motors accordingly
     //     //     }
     // 
-}
+// }

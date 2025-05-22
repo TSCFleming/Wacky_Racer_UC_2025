@@ -9,32 +9,32 @@
 #include "delay.h"
 #include "panic.h"
 
-#define PWM1_PIO PA16_PIO
-#define PWM2_PIO PA25_PIO
+#define PWM1_PIO PA17_PIO
+// #define PWM2_PIO PA25_PIO
 
 // If you are using PWM to drive a motor you will need
 // to choose a lower frequency!
-#define PWM_FREQ_HZ 500
+#define PWM_FREQ_HZ 10e3
 
 static const pwm_cfg_t pwm1_cfg =
 {
     .pio = PWM1_PIO,
     .period = PWM_PERIOD_DIVISOR (PWM_FREQ_HZ),
-    .duty = PWM_DUTY_DIVISOR (PWM_FREQ_HZ, 50),
-    .align = PWM_ALIGN_LEFT,
-    .polarity = PWM_POLARITY_LOW,
-    .stop_state = PIO_OUTPUT_LOW
-};
-
-static const pwm_cfg_t pwm2_cfg =
-{
-    .pio = PWM2_PIO,
-    .period = PWM_PERIOD_DIVISOR (PWM_FREQ_HZ),
-    .duty = PWM_DUTY_DIVISOR (PWM_FREQ_HZ, 50),
+    .duty = PWM_DUTY_DIVISOR (PWM_FREQ_HZ, 90),
     .align = PWM_ALIGN_LEFT,
     .polarity = PWM_POLARITY_HIGH,
     .stop_state = PIO_OUTPUT_LOW
 };
+
+// static const pwm_cfg_t pwm2_cfg =
+// {
+//     .pio = PWM2_PIO,
+//     .period = PWM_PERIOD_DIVISOR (PWM_FREQ_HZ),
+//     .duty = PWM_DUTY_DIVISOR (PWM_FREQ_HZ, 50),
+//     .align = PWM_ALIGN_LEFT,
+//     .polarity = PWM_POLARITY_HIGH,
+//     .stop_state = PIO_OUTPUT_LOW
+// };
 
 
 int
