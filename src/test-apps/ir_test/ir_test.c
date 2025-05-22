@@ -1,79 +1,92 @@
 #include "target.h"
 #include "usb_serial.h"
 #include "pio.h"
-#include "irq.h"
-#include "cpu.h"
-#include "timer.h"
-#include "delay.h"
+#include "sysclock.h"
 #include <stdio.h>
+#include <stdint.h>
+#include <string.h>
 
-#define CAPTURE_CHANNEL       2         // TC2
-#define CAPTURE_IRQ           AT91C_ID_TC2
-#define CAPTURE_EDGE_PIN      AT91C_PA26_TIOA2  // IR input moved here
+#define SHORT_MIN 800
+#define SHORT_MAX 1000
+#define LONG_MIN  1700
+#define LONG_MAX  2000
+#define GAP_THRESHOLD 5000  // in microseconds
+#define MAX_BITSTRING_LENGTH 64
+#define MATCH_LENGTH 20
 
-static volatile uint16_t last_time = 0;
-static volatile uint16_t current_time = 0;
-static volatile bool edge_detected = false;
+// Direction codes (21-bit patterns)
+const char *UP    =    "01010101001101010101";
+const char *DOWN  =    "10101010011010101001";
+const char *LEFT  =    "10101010100110101001";
+const char *RIGHT =    "01010101010011010101";
 
-// Timer 2 interrupt handler
-void tc2_isr(void)
+char bitstring[MAX_BITSTRING_LENGTH + 1];
+uint8_t bit_index = 0;
+
+void check_direction(void)
 {
-    // Read the captured time from RA
-    uint16_t new_time = timer_read(CAPTURE_CHANNEL, TIMER_TC_RA);
-    last_time = current_time;
-    current_time = new_time;
-    edge_detected = true;
+    bitstring[bit_index] = '\0';  // null-terminate
 
-    // Clear interrupt by reading TC_SR
-    volatile uint32_t status = TC1->TC_SR;
-    (void)status;
-}
+    const char *tail = bitstring;
+    if (bit_index >= MATCH_LENGTH)
+        tail = &bitstring[bit_index - MATCH_LENGTH];  // point to last 21 bits
 
-void timer_capture_init(void)
-{
-    // Enable peripheral, configure pin for TIOA2 (PA26)
-    timer_enable(CAPTURE_CHANNEL);
-    timer_init(CAPTURE_CHANNEL);
-    timer_capture_mode_set(CAPTURE_CHANNEL);
+    if (strncmp(tail, UP, MATCH_LENGTH) == 0)
+        printf(" → Direction: UP\n");
+    else if (strncmp(tail, DOWN, MATCH_LENGTH) == 0)
+        printf(" → Direction: DOWN\n");
+    else if (strncmp(tail, LEFT, MATCH_LENGTH) == 0)
+        printf(" → Direction: LEFT\n");
+    else if (strncmp(tail, RIGHT, MATCH_LENGTH) == 0)
+        printf(" → Direction: RIGHT\n");
+    else
+        printf(" → Unknown command: %s VS UP = %s\n", tail, UP);
 
-    // Prescaler for ~1 μs resolution (48 MHz / 2 = 24 MHz)
-    timer_prescaler_set(CAPTURE_CHANNEL, 48000000);
-
-    // Trigger on both edges from TIOA2
-    timer_capture_trigger_config(CAPTURE_CHANNEL,
-                                 EX_TRG_EACH, EX_TRG_TIOA, RC_COMP_NONE);
-
-    // Load RA on both rising/falling edges
-    timer_capture_register_load_config(CAPTURE_CHANNEL,
-                                       LDRA_TIOA_EACH, LDRB_TIOA_NONE, LDRB_CLK_NONE);
-
-    // Start timer
-    timer_clock_enable(CAPTURE_CHANNEL);
-    timer_reset(CAPTURE_CHANNEL);
-
-    // Enable interrupt on RA load
-    TC2->TC_IER = AT91C_TC_LDRAS;
-
-    // Set up interrupt vector
-    irq_config(CAPTURE_IRQ, 5, tc2_isr);
-    irq_enable(CAPTURE_IRQ);
+    // Reset for next sequence
+    bit_index = 0;
+    bitstring[0] = '\0';
 }
 
 int main(void)
 {
     usb_serial_stdio_init();
-    delay_ms(500);  // Let serial settle
-    printf("IR edge capture started on PA26...\n");
+    sysclock_init();
+    pio_config_set(PA20_PIO, PIO_INPUT);
 
-    timer_capture_init();
+    printf("IR decoder (last 21-bit pattern matching) on PA20\n");
+
+    uint8_t last_state = pio_input_get(PA20_PIO);
+    uint32_t last_time = sysclock_micros();
 
     while (1)
     {
-        if (edge_detected)
+        uint8_t state = pio_input_get(PA20_PIO);
+        if (state != last_state)
         {
-            edge_detected = false;
-            uint16_t dt = current_time - last_time;
-            printf("Edge Δt = %u us\n", dt);
+            uint32_t now = sysclock_micros();
+            uint32_t dt = now - last_time;
+
+            if (dt > GAP_THRESHOLD)
+            {
+                if (bit_index > 0)
+                    check_direction();
+            }
+            else if ((dt >= SHORT_MIN && dt <= SHORT_MAX) ||
+                     (dt >= LONG_MIN && dt <= LONG_MAX))
+            {
+                int count = (dt >= LONG_MIN) ? 2 : 1;
+                uint8_t bit = (last_state == 0 && state == 1) ? 1 :
+                              (last_state == 1 && state == 0) ? 0 : 255;
+
+                if (bit != 255)
+                {
+                    for (int i = 0; i < count && bit_index < MAX_BITSTRING_LENGTH; i++)
+                        bitstring[bit_index++] = bit + '0';  // store as '0' or '1'
+                }
+            }
+
+            last_time = now;
+            last_state = state;
         }
     }
 }

@@ -14,6 +14,10 @@
 #include "ir_rc5_rx.h"
 #include "adc.h"
 
+#include <stdint.h>
+#include "sysclock.h"
+
+
 #define MOTOR_LEFT_A_PWM_PIO PA25_PIO
 #define MOTOR_LEFT_B_PWM_PIO PA24_PIO
 #define MOTOR_RIGHT_A_PWM_PIO PA23_PIO
@@ -34,9 +38,51 @@
 #define RADIO_CHANNEL 94
 #define RADIO_ADDRESS 0x5449841052LL
 #define RADIO_PAYLOAD_SIZE 32
+//-----------------------------------------------------
+#define SHORT_MIN 800
+#define SHORT_MAX 1000
+#define LONG_MIN  1700
+#define LONG_MAX  2000
+#define GAP_THRESHOLD 5000  // in microseconds
+#define MAX_BITSTRING_LENGTH 64
+#define MATCH_LENGTH 20
 
 
 
+// Direction codes (21-bit patterns)
+const char *UP    =    "01010101001101010101";
+const char *DOWN  =    "10101010011010101001";
+const char *LEFT  =    "10101010100110101001";
+const char *RIGHT =    "01010101010011010101";
+
+char bitstring[MAX_BITSTRING_LENGTH + 1];
+uint8_t bit_index = 0;
+
+void check_direction(void)
+{
+    bitstring[bit_index] = '\0';  // null-terminate
+
+    const char *tail = bitstring;
+    if (bit_index >= MATCH_LENGTH)
+        tail = &bitstring[bit_index - MATCH_LENGTH];  // point to last 21 bits
+
+    if (strncmp(tail, UP, MATCH_LENGTH) == 0)
+        printf(" → Direction: UP\n");
+    else if (strncmp(tail, DOWN, MATCH_LENGTH) == 0)
+        printf(" → Direction: DOWN\n");
+    else if (strncmp(tail, LEFT, MATCH_LENGTH) == 0)
+        printf(" → Direction: LEFT\n");
+    else if (strncmp(tail, RIGHT, MATCH_LENGTH) == 0)
+        printf(" → Direction: RIGHT\n");
+    else
+        printf(" → Unknown command: %s VS UP = %s\n", tail, UP);
+
+    // Reset for next sequence
+    bit_index = 0;
+    bitstring[0] = '\0';
+}
+
+//-----------------------------------------------------
 int8_t radio_channel = RADIO_CHANNEL;
 static char buf[256];
 
@@ -48,6 +94,8 @@ static pwm_cfg_t pwm_left_a_cfg = {
     .polarity = PWM_POLARITY_HIGH,
     .stop_state = PIO_OUTPUT_LOW
 };
+
+
 
 static pwm_cfg_t pwm_left_b_cfg = {
     .pio = MOTOR_LEFT_B_PWM_PIO,
@@ -190,6 +238,15 @@ void pwm(char pwm_string[]) {
 
 
 int main(void) {
+
+    sysclock_init();
+    pio_config_set(PA20_PIO, PIO_INPUT);
+
+    printf("IR decoder (last 21-bit pattern matching) on PA20\n");
+
+    uint8_t last_state = pio_input_get(PA20_PIO);
+    uint32_t last_time = sysclock_micros();
+    
     usb_serial_stdio_init();
     pio_config_set(LED_STATUS_2_PIO, PIO_OUTPUT_HIGH);
     pio_config_set(LED_STATUS_PIO, PIO_OUTPUT_LOW);
@@ -369,16 +426,44 @@ int main(void) {
         }
 
         if (ir_recieve_mode == 1) {
-                    // Wait for an IR signal
-                    int32_t ir_data = ir_rc5_rx_read();
-                    
-                    if (ir_data != IR_RC5_RX_NONE && ir_data != (int)0xFFFFFFFF ) {
-                        ledtape_write (LEDTAPE_PIO, leds_purple, NUM_LEDS * 3);
-                        printf("ir data: %ld\n", ir_data);
-                        // int command = decode_ir_command(ir_data); // You'll need to implement the decoder
-                        // handle_ir_command(command); // Move the motors accordingly
-                    }
+            // // Wait for an IR signal
+            // int32_t ir_data = ir_rc5_rx_read();
+            
+            // if (ir_data != IR_RC5_RX_NONE && ir_data != (int)0xFFFFFFFF ) {
+            //     ledtape_write (LEDTAPE_PIO, leds_purple, NUM_LEDS * 3);
+            //     printf("ir data: %ld\n", ir_data);
+            //     // int command = decode_ir_command(ir_data); // You'll need to implement the decoder
+            //     // handle_ir_command(command); // Move the motors accordingly
+            // }
+            uint8_t state = pio_input_get(PA20_PIO);
+            if (state != last_state)
+            {
+                uint32_t now = sysclock_micros();
+                uint32_t dt = now - last_time;
 
+                if (dt > GAP_THRESHOLD)
+                {
+                    if (bit_index > 0)
+                        check_direction();
+                }
+                else if ((dt >= SHORT_MIN && dt <= SHORT_MAX) ||
+                        (dt >= LONG_MIN && dt <= LONG_MAX))
+                {
+                    int count = (dt >= LONG_MIN) ? 2 : 1;
+                    uint8_t bit = (last_state == 0 && state == 1) ? 1 :
+                                (last_state == 1 && state == 0) ? 0 : 255;
+
+                    if (bit != 255)
+                    {
+                        for (int i = 0; i < count && bit_index < MAX_BITSTRING_LENGTH; i++)
+                            bitstring[bit_index++] = bit + '0';  // store as '0' or '1'
+                    }
+                }
+
+                last_time = now;
+                last_state = state;
+            }   
+        }
         
 
     }

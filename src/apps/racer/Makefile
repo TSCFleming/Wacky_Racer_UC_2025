@@ -1,4 +1,4 @@
-PERIPHERALS = pwm pit spi adc
+PERIPHERALS = pwm pit spi adc sysclock
 DRIVERS = pacer usb_serial nrf24 panic ledtape ir_rc5 ir_sirc
 
 SRC = racer.c
