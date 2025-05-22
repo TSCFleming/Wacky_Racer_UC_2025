@@ -1,5 +1,5 @@
-PERIPHERALS = pwm pit spi
-DRIVERS = pacer usb_serial nrf24 panic ledtape
+PERIPHERALS = pwm pit spi adc
+DRIVERS = pacer usb_serial nrf24 panic ledtape ir_rc5 ir_sirc
 
 SRC = racer.c
 
@@ -8,11 +8,11 @@ OPT = -O1
 
 BOARD = racer
 
-IR_RC5_DIR = $(DRIVER_DIR)/ir_rc5
+# IR_RC5_DIR = $(DRIVER_DIR)/ir_rc5
 
-VPATH += $(IR_RC5_DIR)
-SRC += ir_rc5_rx.c
+# VPATH += $(IR_RC5_DIR)
+# # Removed ir_rc5_rx.c from here
 
-INCLUDES += -I$(IR_RC5_DIR)
+# INCLUDES += -I$(IR_RC5_DIR)
 
 include ../../boards/board.mk
