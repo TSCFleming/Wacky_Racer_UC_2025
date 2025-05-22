@@ -46,6 +46,7 @@
 
 /* IR */
 #define IR_RC5_RX_PIO PA20_PIO
+#define IR_SIRC_RX_PIO PA20_PIO
 
 
 /* H-bridges   */
@@ -62,7 +63,15 @@
 #define RADIO_CE_PIO PA9_PIO
 #define RADIO_IRQ_PIO PA15_PIO
 
+#define RADIO_CH1_PIO PB14_PIO
+#define RADIO_CH2_PIO PB13_PIO
+#define RADIO_CH3_PIO PB3_PIO
+#define RADIO_CH4_PIO PB2_PIO
+
+
 /* LED tape  */
 #define LEDTAPE_PIO PA18_PIO
+
+#define BATTERY_ADC_CHANNEL ADC_CHANNEL_5
 
 #endif /* TARGET_H  */
