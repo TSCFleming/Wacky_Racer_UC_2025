@@ -453,6 +453,7 @@ int main(void) {
                 wait += 1;
             }
             ledtape_write (LEDTAPE_PIO, leds_green, NUM_LEDS * 3);
+
         } 
         else 
         {
@@ -460,9 +461,10 @@ int main(void) {
             // printf("N.\n");
         }
     
-        if ((pio_input_get(BUMPER_PIO) == 0) && (bumper_hit == 1)) 
+        if ((pio_input_get(BUMPER_PIO) == 1) && (bumper_hit == 1)) 
         {
             bumper_hit = 0;
+            delay_ms(200);
         }
         
 

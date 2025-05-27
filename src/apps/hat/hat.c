@@ -405,10 +405,13 @@ main (void)
 
                 
                 float thrust = 100*(pitch/(M_PI/2));
-                float tilt = roll/(M_PI/2); 
-
-                float R_Motor = 2*thrust+200*(-tilt)*(-tilt)*(-tilt);
-                float L_Motor = 2*thrust+200*(tilt)*(tilt)*(tilt);
+                float tilt = roll/(M_PI/2) + 0.8*roll; 
+                
+                float R_Motor = 2*thrust+50*(-tilt)+50*pitch;
+                
+                float L_Motor = 2*thrust+50*(tilt)+50*pitch;
+                // R_Motor -= 50;
+                // L_Motor -= 50;
 
                 if (R_Motor > 100){
                     R_Motor = 100;
@@ -420,14 +423,16 @@ main (void)
                 } else if (L_Motor < -100){
                     L_Motor = -100;
                 }
-                if ((R_Motor > -5) && (R_Motor < 5)){
+                if ((R_Motor > -55) && (R_Motor < 55)){
                     R_Motor = 0;
                 }
-                if ((L_Motor > -5) && (L_Motor < 5)){
+                if ((L_Motor > -55) && (L_Motor < 55)){
                     L_Motor = 0;
                 } 
-
-                //printf ("roll: %5f  pitch: %5f\n", roll, pitch);
+                // R_Motor *= -1;
+                // L_Motor *= -1;
+                
+                printf ("roll: %5f  pitch: %5f\n", roll, pitch);
                 //printf ("L_Motor: %5f  R_Motor: %5f   thrust: %5f    roll: %5f  pitch: %5f   tilt: %5f\n", L_Motor, R_Motor, thrust, roll, pitch, tilt);
                 printf("radio channel    %d\n", radio_channel);
                 printf ("\nL_Motor: %6.1f  R_Motor: %6.1f", L_Motor, R_Motor);
@@ -457,9 +462,9 @@ main (void)
                                 impact = 10;
                                 
                             }
-                            printf("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n");
+                            // printf("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n");
                         }
-                        printf ("%ld\n", impact);
+                        // printf ("%ld\n", impact);
                         if (impact != 0){
                             
                             pwm_channels_stop (pwm_channel_mask (pwm1));
